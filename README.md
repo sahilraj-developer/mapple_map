@@ -1,24 +1,38 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# mappls-web-maps
+
+A Next.js starter project integrated with Mappls web maps.
 
 ## Getting Started
 
-First, run the development server:
+1. Copy `.env.example` to `.env.local`.
+2. Set your Mappls API key in `.env.local`:
+
+```bash
+NEXT_PUBLIC_MAPPLS_API_KEY=your_mappls_api_key_here
+```
+
+3. Install dependencies:
+
+```bash
+npm install
+```
+
+4. Run the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) to view the map.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Mappls Integration
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The app loads the Mappls web SDK dynamically and renders a client-side map in `src/components/MapplsMap.tsx`.
+
+## Notes
+
+- The API key is read from `NEXT_PUBLIC_MAPPLS_API_KEY`.
+- If the key is missing, the app shows a message with setup instructions.
 
 ## Learn More
 
