@@ -29,6 +29,8 @@ export default function MapplsMap() {
   const routeMarkersRef = useRef<any[]>([]);
   const routePolylineRef = useRef<any>(null);
   const routeLayerRef = useRef<any>(null);
+  const startMarkerRef = useRef<any>(null);
+  const startCircleRef = useRef<any>(null);
   const [originInput, setOriginInput] = useState('Delhi, India');
   const [destinationInput, setDestinationInput] = useState('Noida, India');
   const [routeInfo, setRouteInfo] = useState<string>('Enter origin and destination to show the best traffic-aware route with ETA.');
@@ -82,6 +84,8 @@ export default function MapplsMap() {
     }
 
     return () => {
+      clearRoute();
+      clearOriginTrafficFocus();
       if (mapInstanceRef.current?.remove) {
         mapInstanceRef.current.remove();
       }
@@ -108,6 +112,72 @@ export default function MapplsMap() {
         routeLayerRef.current.remove();
       }
       routeLayerRef.current = null;
+    }
+  };
+
+  const clearOriginTrafficFocus = () => {
+    if (startMarkerRef.current) {
+      if (startMarkerRef.current.remove) startMarkerRef.current.remove();
+      if (startMarkerRef.current.setMap) startMarkerRef.current.setMap(null);
+      startMarkerRef.current = null;
+    }
+
+    if (startCircleRef.current) {
+      if (startCircleRef.current.remove) startCircleRef.current.remove();
+      if (startCircleRef.current.setMap) startCircleRef.current.setMap(null);
+      startCircleRef.current = null;
+    }
+  };
+
+  const focusOriginTraffic = (position: [number, number]) => {
+    if (!mapInstanceRef.current) return;
+
+    clearOriginTrafficFocus();
+
+    if (mapplsClassObject.Circle) {
+      try {
+        startCircleRef.current = mapplsClassObject.Circle({
+          map: mapInstanceRef.current,
+          center: position,
+          radius: 500,
+          strokeColor: '#2563eb',
+          strokeOpacity: 0.45,
+          strokeWeight: 3,
+          fillColor: '#2563eb',
+          fillOpacity: 0.12,
+          clickable: false,
+        });
+      } catch {
+        startCircleRef.current = null;
+      }
+    }
+
+    if (mapplsClassObject.Marker) {
+      try {
+        startMarkerRef.current = mapplsClassObject.Marker({
+          map: mapInstanceRef.current,
+          position,
+          title: 'Start location',
+        });
+      } catch {
+        startMarkerRef.current = null;
+      }
+    }
+
+    if (typeof mapInstanceRef.current.setCenter === 'function') {
+      mapInstanceRef.current.setCenter(position);
+    }
+
+    if (typeof mapInstanceRef.current.setZoom === 'function') {
+      mapInstanceRef.current.setZoom(15);
+    }
+
+    if (typeof mapInstanceRef.current.traffic === 'function') {
+      try {
+        mapInstanceRef.current.traffic(true);
+      } catch {
+        // ignore if traffic is already enabled or not available
+      }
     }
   };
 
@@ -290,7 +360,7 @@ export default function MapplsMap() {
     });
   }
 
-  const handleShowRoute = () => {
+  const handleShowRoute = async () => {
     setRouteError(null);
 
     if (!mapInstanceRef.current) {
@@ -307,8 +377,21 @@ export default function MapplsMap() {
     }
 
     clearRoute();
+    clearOriginTrafficFocus();
 
     setRouteInfo('Finding the best traffic-aware route…');
+
+    try {
+      const startPosition = await resolveLocation(start);
+      focusOriginTraffic(startPosition);
+    } catch (resolveError) {
+      setRouteError(
+        resolveError instanceof Error
+          ? resolveError.message
+          : 'Unable to resolve the origin location. Please verify the start point and try again.'
+      );
+      return;
+    }
 
     try {
       routeLayerRef.current = mapplsPluginObject.direction(
@@ -330,11 +413,11 @@ export default function MapplsMap() {
         (directionResponse: any) => {
           const summary = getDirectionSummary(directionResponse);
           if (summary) {
-            setRouteInfo(summary);
+            setRouteInfo(`${summary} Traffic around the first 500m from the start is highlighted.`);
           } else if (directionResponse?.message) {
             setRouteInfo(`Route loaded. ${directionResponse.message}`);
           } else {
-            setRouteInfo(`Route displayed between “${originInput}” and “${destinationInput}”.`);
+            setRouteInfo(`Route displayed between “${originInput}” and “${destinationInput}”. Traffic around the start point is shown.`);
           }
         }
       );
@@ -403,7 +486,9 @@ export default function MapplsMap() {
           >
             Show best traffic route and ETA
           </button>
-          <p className="text-sm leading-6 text-slate-600">Traffic is enabled on the map automatically.</p>
+          <p className="text-sm leading-6 text-slate-600">
+            Traffic is enabled on the map automatically. The first 500m from the start point is highlighted around your origin.
+          </p>
         </div>
 
         {routeError ? (
